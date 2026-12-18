@@ -1,1 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SlidePulse Offline — Host</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+  body { margin: 0; background: #0f172a; color: #f8fafc; }
+  .setup-wrap { max-width: 1080px; margin: 0 auto; padding: 24px; display: grid; gap: 18px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 20px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .between { justify-content: space-between; }
+  input, select, button { padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; font-size: 14px; }
+  input, select { background: #0f172a; color: #f8fafc; }
+  input:disabled { opacity: 0.45; cursor: not-allowed; }
+  input[type="checkbox"] { width: 18px; height: 18px; accent-color: #6366f1; }
+  button { background: #6366f1; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+  button:hover:not(:disabled) { background: #4f46e5; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.secondary { background: #334155; }
+  button.secondary:hover:not(:disabled) { background: #475569; }
+  button.danger { background: #dc2626; }
+  button.success { background: #16a34a; }
+  button.success:hover:not(:disabled) { background: #15803d; }
+  .muted { color: #94a3b8; font-size: 13px; }
+  .pill { display: inline-block; background: #0f172a; border: 1px solid #334155; padding: 5px 12px; border-radius: 999px; font-size: 14px; margin: 4px; }
+  .hidden { display: none !important; }
 
+  /* Upload Dropzone & Disclaimer */
+  .dropzone {
+    border: 2px dashed #475569; border-radius: 12px; background: #0f172a;
+    padding: 26px 18px; text-align: center; cursor: pointer; margin-bottom: 14px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: #6366f1; background: #172038; }
+  .dropzone-title { font-size: 16px; font-weight: 700; }
+  .file-badge {
+    display: inline-block; margin-top: 10px; background: #052e16; border: 1px solid #22c55e;
+    color: #86efac; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  }
+  .disclaimer {
+    margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #0f172a;
+    border-left: 4px solid #38bdf8; color: #cbd5e1; font-size: 13px; line-height: 1.5;
+  }
+  .disclaimer strong { color: #f8fafc; }
+
+  /* Processing Progress Bar */
+  .progress-box {
+    margin-top: 16px; padding: 14px 16px; border-radius: 12px;
+    background: #0f172a; border: 1px solid #334155;
+  }
+  .progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; }
+  .progress-stage { font-weight: 700; color: #f8fafc; }
+  .progress-pct { font-weight: 800; color: #38bdf8; font-variant-numeric: tabular-nums; }
+  .progress-track { width: 100%; height: 14px; background: #1e293b; border-radius: 999px; overflow: hidden; border: 1px solid #334155; }
+  .progress-fill {
+    height: 100%; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, #6366f1, #38bdf8);
+    transition: width 0.35s ease, background 0.3s ease; position: relative;
+  }
+  .progress-fill.active::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.28) 50%, rgba(255,255,255,0) 100%);
+    animation: shimmer 1.4s infinite;
+  }
+  .progress-fill.done { background: #22c55e; }
+  .progress-fill.error { background: #ef4444; }
+  .progress-detail { margin-top: 8px; font-size: 13px; color: #94a3b8; }
+  @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+  /* Question Editor with A / B / C / D Badges */
+  .edit-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-bottom: 12px; display: grid; gap: 10px; }
+  .edit-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .opt-edit-wrap {
+    display: flex; align-items: center; background: #1e293b; border: 1.5px solid #475569;
+    border-radius: 8px; overflow: hidden; transition: border-color 0.2s, background 0.2s;
+  }
+  .opt-edit-wrap.is-correct { border-color: #22c55e; background: #052e16; }
+  .opt-badge {
+    min-width: 38px; height: 100%; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 14px; color: #38bdf8; background: #0f172a;
+    border-right: 1px solid #334155; padding: 10px 0; user-select: none;
+  }
+  .opt-edit-wrap.is-correct .opt-badge { background: #16a34a; color: #fff; border-right-color: #22c55e; }
+  .opt-edit-wrap input.q-opt {
+    flex: 1; border: none; border-radius: 0; background: transparent; padding: 10px 12px; width: 100%;
+  }
+  .opt-edit-wrap input.q-opt:focus { outline: none; }
+
+  /* Full-Screen Presentation Stage */
+  #stage {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    background: radial-gradient(circle at top center, #1e293b 0%, #090d16 78%);
+    display: flex; flex-direction: column; overflow: hidden; z-index: 50;
+  }
+  .top-timer-track {
+    width: 100%; height: 7px; background: rgba(30, 41, 59, 0.9); flex-shrink: 0;
+  }
+  .top-timer-fill {
+    height: 100%; width: 100%; background: #38bdf8;
+    transition: width 1s linear, background-color 0.35s ease;
+  }
+  .stage-main { flex: 1; padding: 22px 48px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .stage-footer {
+    height: 68px; padding: 0 32px; background: rgba(15, 23, 42, 0.94);
+    border-top: 1px solid #334155; display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  /* Slide 1: Presentation Title + QR Join Lobby */
+  .lobby-slide {
+    flex: 1; display: grid; grid-template-columns: 370px 1fr; gap: 44px; align-items: center;
+    max-width: 1280px; width: 100%; margin: 0 auto;
+  }
+  .qr-frame {
+    background: #fff; border-radius: 20px; padding: 20px; text-align: center;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
+  .qr-frame img { width: 310px; height: 310px; display: block; margin: 0 auto; }
+  .deck-title-hero { font-size: clamp(30px, 3.4vw, 50px); font-weight: 900; line-height: 1.16; margin: 12px 0 14px; color: #f8fafc; }
+  .lobby-url { font-size: 26px; font-weight: 800; color: #38bdf8; word-break: break-all; margin: 6px 0 16px; }
+  .lobby-roster {
+    margin-top: 12px; max-height: 210px; overflow-y: auto; padding: 12px;
+    background: rgba(15, 23, 42, 0.65); border: 1px solid #334155; border-radius: 12px;
+  }
+
+  /* Slides 2..N: Full-Width Animated Question & Options Stage */
+  .q-stage-wrap {
+    flex: 1; max-width: 1380px; width: 100%; margin: 0 auto;
+    display: flex; flex-direction: column; justify-content: space-between; min-height: 0;
+  }
+  .q-topbar { display: flex; justify-content: space-between; align-items: center; }
+  .q-timer {
+    font-size: 44px; font-weight: 900; color: #38bdf8; min-width: 150px;
+    text-align: right; font-variant-numeric: tabular-nums; transition: color 0.3s ease;
+  }
+  .vote-pulse { animation: votePop 0.32s ease; }
+  @keyframes votePop {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.14); border-color: #38bdf8; color: #f8fafc; }
+    100% { transform: scale(1); }
+  }
+
+  .q-hero-box {
+    text-align: center; padding: 12px 24px 8px;
+    animation: questionEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .q-heading {
+    font-size: clamp(26px, 3.1vw, 44px); font-weight: 800; margin: 0; line-height: 1.24; color: #f8fafc;
+  }
+  .source-pill {
+    display: inline-block; margin-top: 10px; padding: 5px 14px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #7dd3fc; font-size: 14px; font-weight: 600;
+    animation: fadeUp 0.35s ease both;
+  }
+  @keyframes questionEnter {
+    from { opacity: 0; transform: translateY(-22px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* 2x2 Full-Screen Animated Option Cubes */
+  .opts-grid {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+    align-content: center; margin: 12px 0; min-height: 0;
+  }
+  .opt-card {
+    position: relative; overflow: hidden;
+    background: rgba(30, 41, 59, 0.94); border: 2px solid #334155; border-radius: 16px;
+    padding: 22px 26px; display: flex; flex-direction: column; justify-content: space-between;
+    min-height: 126px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+    animation: optionCascade 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger, 0ms) both;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.4s ease,
+                border-color 0.35s ease,
+                background 0.35s ease,
+                box-shadow 0.45s ease;
+  }
+  @keyframes optionCascade {
+    0% { opacity: 0; transform: translateY(34px) scale(0.95); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .opt-card-row {
+    position: relative; z-index: 2; display: flex; align-items: center; gap: 18px;
+  }
+  .opt-letter {
+    width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 900; color: #fff;
+    transition: background-color 0.35s ease, color 0.35s ease;
+  }
+  .opt-0 .opt-letter { background: #e11d48; }
+  .opt-1 .opt-letter { background: #2563eb; }
+  .opt-2 .opt-letter { background: #d97706; }
+  .opt-3 .opt-letter { background: #7c3aed; }
+
+  .opt-label-text {
+    font-size: clamp(19px, 2vw, 27px); font-weight: 700; line-height: 1.28; color: #f8fafc; flex: 1;
+  }
+  .opt-vote-meta {
+    position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center;
+    margin-top: 14px; font-size: 15px; font-weight: 700;
+  }
+  .bar-bg {
+    position: relative; z-index: 2; height: 10px; background: rgba(15, 23, 42, 0.85);
+    border-radius: 999px; margin-top: 8px; overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; width: 0%; border-radius: 999px; background: #64748b;
+    transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Reveal States: Solid Emerald Green Cube for Correct Answer */
+  .opt-card.correct {
+    opacity: 1 !important;
+    visibility: visible !important;
+    background: linear-gradient(145deg, #16a34a 0%, #15803d 100%) !important;
+    border: 3px solid #86efac !important;
+    transform: scale(1.03);
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.28), 0 18px 40px rgba(22, 163, 74, 0.55) !important;
+  }
+  .opt-card.correct .opt-letter {
+    background: #052e16 !important;
+    color: #4ade80 !important;
+    border: 2px solid #86efac;
+  }
+  .opt-card.correct .opt-label-text {
+    color: #ffffff !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  .opt-card.correct .muted {
+    color: #dcfce7 !important;
+  }
+  .opt-card.correct .bar-bg {
+    background: rgba(5, 46, 22, 0.55);
+  }
+  .opt-card.correct .bar-fill {
+    background: #bbf7d0 !important;
+  }
+  .opt-card.dim {
+    opacity: 0.34 !important;
+    transform: scale(0.98);
+  }
+  .correct-tag {
+    display: inline-block; background: #052e16; color: #4ade80; border: 1px solid #86efac;
+    font-size: 13px; font-weight: 800; padding: 3px 11px; border-radius: 999px; letter-spacing: 0.3px;
+  }
+
+  /* Slide-Up Top-5 Leaderboard Strip on Reveal */
+  .mini-board {
+    background: rgba(15, 23, 42, 0.88); border: 1px solid #334155; border-radius: 14px;
+    padding: 12px 18px; animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .mini-board-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 10px; margin-top: 8px;
+  }
+  .mini-rank-card {
+    background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 9px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .mini-rank-card.top1 { border-color: #facc15; background: rgba(250, 204, 21, 0.08); }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Final Slide: Thank You & Podium */
+  .thanks-slide {
+    flex: 1; max-width: 1060px; width: 100%; margin: 0 auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    overflow-y: auto; padding-top: 10px;
+  }
+  .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; width: 100%; margin: 18px 0 22px; }
+  .podium-card { background: #1e293b; border: 2px solid #334155; border-radius: 14px; padding: 18px; text-align: center; }
+  .podium-card.first { border-color: #facc15; background: #1e1b0f; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #334155; }
+  .delta { color: #4ade80; font-weight: 800; }
+</style>
+</head>
+<body>
+
+<!-- ==================== SETUP & REVIEW MODE ==================== -->
+<div id="setupView" class="setup-wrap">
+  <div class="card row between">
+    <div>
+      <h1 style="margin:0 0 4px;">SlidePulse Offline <span class="muted">(Docling + Granite + CSV)</span></h1>
+      <div class="muted">Upload slides to auto-generate questions or import a ready-made CSV question bank directly.</div>
+    </div>
+    <div class="row">
+      <span id="ollamaBadge" class="pill">Checking Ollama...</span>
+      <span id="cacheBadge" class="pill">Checking cache...</span>
+    </div>
+  </div>
+
+  <!-- Step 1: Slide or CSV Upload -->
+  <div class="card">
+    <h2 style="margin-top:0;">1. Upload PDF, PPTX Slides, or CSV Question Bank</h2>
+
+    <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload PDF, PPTX, or CSV">
+      <input type="file" id="fileInput" accept=".pdf,.pptx,.csv" class="hidden" />
+      <div class="dropzone-title">Drop your .pdf, .pptx, or .csv file here, or click to browse</div>
+      <div class="muted" style="margin-top:4px;">CSV files load directly without needing Ollama (columns: question, option_a, option_b, option_c, option_d, correct_ans).</div>
+      <div id="selectedFileBadge" class="file-badge hidden"></div>
+    </div>
+
+    <div class="row">
+      <label>Questions (PDF/PPTX): <input type="number" id="qCount" value="5" min="1" max="25" style="width:66px;" /></label>
+      <label>Seconds/slide: <input type="number" id="qDuration" value="20" min="5" max="120" style="width:72px;" /></label>
+      <label>Default Marks: <input type="number" id="defaultMarks" value="100" min="1" max="10000" style="width:82px;" /></label>
+      <label>Speed Multiplier:
+        <select id="speedMultSelect">
+          <option value="1.0">1.0x (No speed bonus)</option>
+          <option value="1.5">Up to 1.5x</option>
+          <option value="2.0" selected>Up to 2.0x</option>
+          <option value="3.0">Up to 3.0x</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="row" style="margin-top:12px;">
+      <label>Text LLM: <input type="text" id="llmModel" list="installedModelsList" value="granite4:3b" style="width:170px;" /></label>
+      <label id="visionLabel">Vision LLM: <input type="text" id="visionModel" list="installedModelsList" value="granite3.2-vision:2b" style="width:185px;" /></label>
+      <datalist id="installedModelsList"></datalist>
+    </div>
+
+    <div class="row" style="margin-top:14px; gap:20px;">
+      <label class="row" style="gap:8px; cursor:pointer; font-weight:600;">
+        <input type="checkbox" id="deepDocling" />
+        Deep Docling Parser <span class="muted">(complex tables)</span>
+      </label>
+      <label class="row" style="gap:8px; cursor:pointer; font-weight:600;">
+        <input type="checkbox" id="enableOcr" />
+        Enable OCR <span class="muted">(scanned PDFs)</span>
+      </label>
+      <label class="row" style="gap:8px; cursor:pointer; font-weight:600;">
+        <input type="checkbox" id="describeImages" />
+        Describe PDF charts &amp; diagrams <span id="visionStatusHint" class="muted"></span>
+      </label>
+    </div>
+
+    <div class="disclaimer">
+      <strong>Scoring Formula:</strong> Each correct answer earns <strong>Question Marks &times; Speed Multiplier</strong>
+      (ranging from <code>1.0x</code> right before timeout up to your selected max multiplier for fast answers).
+    </div>
+
+    <div class="row" style="margin-top:16px;">
+      <button id="genBtn">Load Questions &amp; Prepare Quiz</button>
+    </div>
+
+    <!-- Real-Time Processing Progress Bar -->
+    <div id="progressBox" class="progress-box hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="progress-header">
+        <span id="progressStage" class="progress-stage">Starting...</span>
+        <span id="progressPct" class="progress-pct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill active"></div>
+      </div>
+      <div id="progressDetail" class="progress-detail">Preparing upload...</div>
+    </div>
+  </div>
+
+  <!-- Step 2: Review & Launch Full-Screen -->
+  <div id="reviewPanel" class="card hidden">
+    <div class="row between" style="margin-bottom:12px;">
+      <div>
+        <h2 style="margin:0;">2. Review &amp; Customize Marks</h2>
+        <div class="muted">Adjust marks, timer, or correct answer (<strong style="color:#4ade80;">A / B / C / D</strong>) per question.</div>
+      </div>
+      <div class="row">
+        <button id="addQBtn" class="secondary">+ Add Question</button>
+        <button id="launchBtn" class="success">Launch Full-Screen Slides</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:14px;">
+      <label class="muted" style="display:block; margin-bottom:6px; font-weight:600;">Slide 1 Title (shown alongside QR code):</label>
+      <input type="text" id="deckTitleInput" style="width:100%; font-size:16px; font-weight:700;" />
+    </div>
+
+    <div id="editorList"></div>
+  </div>
+</div>
+
+<!-- ==================== FULL-SCREEN PRESENTATION STAGE ==================== -->
+<div id="stage" class="hidden">
+  <div id="topTimerTrack" class="top-timer-track hidden">
+    <div id="topTimerFill" class="top-timer-fill"></div>
+  </div>
+
+  <div class="stage-main">
+
+    <!-- SLIDE 1: PRESENTATION TITLE + QR CODE JOIN LOBBY -->
+    <div id="slideLobby" class="lobby-slide">
+      <div class="qr-frame">
+        <img id="qrImg" alt="Scan QR to join quiz" />
+        <div style="color:#0f172a; font-weight:800; font-size:15px; margin-top:10px;">Scan with Phone Camera</div>
+      </div>
+      <div>
+        <div class="pill" style="color:#38bdf8; border-color:#38bdf8;">SLIDE 1 &middot; SCAN TO JOIN QUIZ</div>
+        <h1 id="stageDeckTitle" class="deck-title-hero">Interactive Slide Quiz</h1>
+        <div class="muted" style="font-size:16px;">Connect to classroom Wi-Fi/hotspot and scan the QR code or open:</div>
+        <div id="joinUrl" class="lobby-url">Loading...</div>
+        <div style="font-size:20px; font-weight:700;">
+          Students Joined: <span id="playerCount" style="color:#4ade80;">0</span>
+        </div>
+        <div id="lobbyNames" class="lobby-roster">
+          <span class="muted">Waiting for students to enter their names...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDES 2..N: FULL-SCREEN ANIMATED QUESTION + STAGGERED OPTIONS -->
+    <div id="slideQuestion" class="q-stage-wrap hidden">
+      <div class="q-topbar">
+        <div class="row">
+          <span id="qProgress" class="pill" style="font-weight:800; color:#38bdf8; font-size:15px;">Question 1 of 5</span>
+          <span id="qMarksBadge" class="pill" style="font-weight:700; color:#facc15; border-color:rgba(250,204,21,0.4); font-size:15px;">100 pts &middot; Up to 2.0x speed</span>
+          <span id="answeredCounter" class="pill" style="font-size:15px;">0 answered</span>
+        </div>
+        <div id="timerDisplay" class="q-timer">20s</div>
+      </div>
+
+      <div id="qHeroBox" class="q-hero-box">
+        <h2 id="qText" class="q-heading"></h2>
+        <div id="sourceHint" class="source-pill hidden"></div>
+      </div>
+
+      <div id="optionsBox" class="opts-grid"></div>
+
+      <div id="miniBoard" class="mini-board hidden">
+        <div class="row between">
+          <span style="font-weight:800; font-size:14px; color:#38bdf8; letter-spacing:0.4px;">TOP SCORERS</span>
+          <span id="miniBoardHint" class="muted">Score = Question Marks &times; Speed Multiplier</span>
+        </div>
+        <div id="miniBoardList" class="mini-board-grid"></div>
+      </div>
+    </div>
+
+    <!-- FINAL SLIDE: THANK YOU & FINAL SCORES -->
+    <div id="slideThanks" class="thanks-slide hidden">
+      <div class="pill" style="color:#4ade80; border-color:#22c55e;">QUIZ COMPLETE</div>
+      <h1 style="font-size:48px; margin:10px 0 6px; text-align:center;">Thank You for Participating!</h1>
+      <div id="thanksSubtitle" class="muted" style="font-size:18px; text-align:center;">
+        Everyone's personal score and rank have been sent to their phone.
+      </div>
+
+      <div id="podium" class="podium"></div>
+
+      <div class="card" style="width:100%;">
+        <div class="row between" style="margin-bottom:8px;">
+          <h3 style="margin:0;">Final Leaderboard</h3>
+          <a href="/api/export-csv"><button type="button" class="secondary">Export CSV Results</button></a>
+        </div>
+        <table>
+          <thead><tr><th>Rank</th><th>Student</th><th>Final Score</th><th>Correct</th></tr></thead>
+          <tbody id="finalBoardBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- PRESENTER CONTROLS FOOTER -->
+  <div class="stage-footer">
+    <div class="row">
+      <button id="exitStageBtn" class="secondary">Exit to Setup</button>
+      <button id="fsBtn" class="secondary">Toggle Full-Screen (F)</button>
+      <span id="stageHint" class="muted">Press Space or &rarr; to reveal answer / advance slide</span>
+    </div>
+    <div class="row">
+      <button id="revealBtn" class="secondary hidden">Reveal Answer Now</button>
+      <button id="nextSlideBtn" class="success">Next Slide: Question 1 &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
+const ws = new WebSocket(`${wsProto}//${location.host}/ws/host`);
+const labels = ["A", "B", "C", "D"];
+
+let selectedFile = null;
+let draftQuestions = [];
+let countdownInterval = null;
+let stageMode = "setup";
+
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// --- Progress Bar Helper ---
+function updateProgressBar(percent, stage, detail, state = "active") {
+  const box = document.getElementById("progressBox");
+  const fill = document.getElementById("progressFill");
+  const pctEl = document.getElementById("progressPct");
+  const stageEl = document.getElementById("progressStage");
+  const detailEl = document.getElementById("progressDetail");
+
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  box.classList.remove("hidden");
+  box.setAttribute("aria-valuenow", String(clamped));
+
+  fill.style.width = `${clamped}%`;
+  fill.classList.remove("active", "done", "error");
+  fill.classList.add(state);
+
+  pctEl.textContent = `${clamped}%`;
+  pctEl.style.color = state === "error" ? "#f87171" : state === "done" ? "#4ade80" : "#38bdf8";
+  stageEl.textContent = stage;
+  detailEl.textContent = detail;
+  detailEl.style.color = state === "error" ? "#fca5a5" : "#94a3b8";
+}
+
+// --- Upload Dropzone ---
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+const selectedFileBadge = document.getElementById("selectedFileBadge");
+
+function setSelectedFile(file) {
+  if (!file) return;
+  const lower = file.name.toLowerCase();
+  if (!lower.endsWith(".pdf") && !lower.endsWith(".pptx") && !lower.endsWith(".csv")) {
+    alert("Please upload a .pdf, .pptx, or .csv file.");
+    return;
+  }
+  selectedFile = file;
+  const modeTag = lower.endsWith(".csv") ? "CSV Direct Quiz" : "Slide Deck";
+  selectedFileBadge.textContent = `Selected (${modeTag}): ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+  selectedFileBadge.classList.remove("hidden");
+  document.getElementById("progressBox").classList.add("hidden");
+}
+
+dropzone.onclick = () => fileInput.click();
+dropzone.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+});
+fileInput.onchange = () => setSelectedFile(fileInput.files[0]);
+dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+dropzone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropzone.classList.remove("dragover");
+  setSelectedFile(e.dataTransfer.files[0]);
+});
+
+// --- Vision Checkbox Toggle ---
+const describeCheckbox = document.getElementById("describeImages");
+const visionModelInput = document.getElementById("visionModel");
+const visionLabel = document.getElementById("visionLabel");
+
+function syncVisionToggle() {
+  const on = describeCheckbox.checked;
+  visionModelInput.disabled = !on;
+  visionLabel.style.opacity = on ? "1" : "0.5";
+}
+describeCheckbox.onchange = syncVisionToggle;
+syncVisionToggle();
+
+// --- Join Info & Auto-Detected Ollama Models ---
+fetch("/api/join-info").then(r => r.json()).then(d => {
+  document.getElementById("joinUrl").textContent = d.url;
+  document.getElementById("qrImg").src = d.qr;
+  document.getElementById("llmModel").value = d.default_llm;
+  visionModelInput.value = d.default_vision;
+
+  const datalist = document.getElementById("installedModelsList");
+  datalist.innerHTML = (d.installed_models || []).map(m => `<option value="${esc(m)}"></option>`).join("");
+
+  if (!d.has_vision_model) {
+    describeCheckbox.checked = false;
+    describeCheckbox.disabled = true;
+    document.getElementById("visionStatusHint").textContent = "(no vision model in Ollama)";
+    syncVisionToggle();
+  }
+
+  const oBadge = document.getElementById("ollamaBadge");
+  oBadge.textContent = d.ollama_running
+    ? `Ollama: ${d.installed_models.length} model(s) ready`
+    : "Ollama: Off (CSV mode still works)";
+  oBadge.style.color = d.ollama_running ? "#4ade80" : "#fbbf24";
+
+  const badge = document.getElementById("cacheBadge");
+  badge.textContent = d.offline_models_ready ? "Docling Offline Cache: Ready" : "Docling Cache: Run prefetch";
+  badge.style.color = d.offline_models_ready ? "#4ade80" : "#fbbf24";
+});
+
+// --- Question Editor (with A, B, C, D Badges & Per-Question Marks) ---
+function renderEditor() {
+  const box = document.getElementById("editorList");
+  box.innerHTML = draftQuestions.map((q, idx) => `
+    <div class="edit-item">
+      <div class="row between">
+        <strong>Slide ${idx + 2} &middot; Question ${idx + 1}</strong>
+        <div class="row">
+          <label class="muted">Correct:
+            <select class="q-correct">
+              ${labels.map((l, i) => `<option value="${i}" ${q.correct_index === i ? "selected" : ""}>${l}</option>`).join("")}
+            </select>
+          </label>
+          <label class="muted">Marks: <input type="number" class="q-marks" value="${q.marks ?? 100}" min="1" max="10000" style="width:78px;" /></label>
+          <label class="muted">Sec: <input type="number" class="q-dur" value="${q.duration}" min="5" max="120" style="width:65px;" /></label>
+          <button type="button" class="danger q-del" style="padding:6px 10px;">Delete</button>
+        </div>
+      </div>
+      <input type="text" class="q-text" value="${esc(q.question)}" placeholder="Question text" />
+      <div class="edit-opts">
+        ${q.options.map((opt, i) => `
+          <div class="opt-edit-wrap ${q.correct_index === i ? "is-correct" : ""}">
+            <span class="opt-badge">${labels[i]}</span>
+            <input type="text" class="q-opt" value="${esc(opt)}" placeholder="Answer ${labels[i]}" />
+          </div>
+        `).join("")}
+      </div>
+      <input type="text" class="q-hint" value="${esc(q.source_hint || "")}" placeholder="Source note (shown on reveal)" />
+    </div>
+  `).join("");
+
+  box.querySelectorAll(".edit-item").forEach((itemEl, idx) => {
+    const sel = itemEl.querySelector(".q-correct");
+    const wraps = itemEl.querySelectorAll(".opt-edit-wrap");
+    sel.onchange = () => {
+      const chosen = Number(sel.value);
+      wraps.forEach((w, i) => w.classList.toggle("is-correct", i === chosen));
+    };
+    itemEl.querySelector(".q-del").onclick = () => {
+      syncEditorToDraft();
+      draftQuestions.splice(idx, 1);
+      renderEditor();
+    };
+  });
+}
+
+function syncEditorToDraft() {
+  const items = document.querySelectorAll("#editorList .edit-item");
+  draftQuestions = Array.from(items).map((el, idx) => ({
+    question: el.querySelector(".q-text").value.trim() || "Untitled question",
+    options: Array.from(el.querySelectorAll(".q-opt")).map((inp, i) => inp.value.trim() || `Option ${labels[i]}`),
+    correct_index: Number(el.querySelector(".q-correct").value),
+    marks: Math.max(1, Number(el.querySelector(".q-marks").value) || 100),
+    duration: Math.max(5, Number(el.querySelector(".q-dur").value) || 20),
+    slide_number: draftQuestions[idx]?.slide_number || null,
+    source_hint: el.querySelector(".q-hint").value.trim(),
+  }));
+}
+
+document.getElementById("addQBtn").onclick = () => {
+  syncEditorToDraft();
+  draftQuestions.push({
+    question: "New Question",
+    options: ["Answer A", "Answer B", "Answer C", "Answer D"],
+    correct_index: 0,
+    marks: Math.max(1, Number(document.getElementById("defaultMarks").value) || 100),
+    duration: Number(document.getElementById("qDuration").value) || 20,
+    slide_number: null,
+    source_hint: "",
+  });
+  renderEditor();
+};
+
+// --- Upload & Stream Real-Time Progress ---
+document.getElementById("genBtn").onclick = async () => {
+  if (!selectedFile) return alert("Drop or select a .pdf, .pptx, or .csv file first.");
+  const btn = document.getElementById("genBtn");
+  const useDeep = document.getElementById("deepDocling").checked;
+  const useOcr = document.getElementById("enableOcr").checked;
+  const useVision = describeCheckbox.checked;
+  btn.disabled = true;
+
+  updateProgressBar(5, "Uploading File", `Sending ${selectedFile.name}...`, "active");
+
+  const fd = new FormData();
+  fd.append("file", selectedFile);
+  fd.append("count", document.getElementById("qCount").value);
+  fd.append("duration", document.getElementById("qDuration").value);
+  fd.append("default_marks", document.getElementById("defaultMarks").value);
+  fd.append("speed_multiplier", document.getElementById("speedMultSelect").value);
+  fd.append("llm_model", document.getElementById("llmModel").value.trim());
+  fd.append("vision_model", visionModelInput.value.trim());
+  fd.append("deep_docling", useDeep ? "true" : "false");
+  fd.append("enable_ocr", useOcr ? "true" : "false");
+  fd.append("describe_images", useVision ? "true" : "false");
+
+  try {
+    const res = await fetch("/api/upload", { method: "POST", body: fd });
+    if (!res.ok || !res.body) {
+      throw new Error(`Server returned HTTP ${res.status}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let resultData = null;
+
+    const handleEvent = (rawLine) => {
+      if (!rawLine.trim()) return;
+      const evt = JSON.parse(rawLine);
+      if (evt.type === "progress") {
+        const state = evt.percent >= 100 ? "done" : "active";
+        updateProgressBar(evt.percent, evt.stage, evt.detail, state);
+      } else if (evt.type === "error") {
+        throw new Error(evt.detail || "Processing failed");
+      } else if (evt.type === "complete") {
+        resultData = evt.data;
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const ln of lines) handleEvent(ln);
+    }
+    if (buffer.trim()) handleEvent(buffer);
+
+    if (!resultData) throw new Error("Upload stream ended before completion.");
+
+    draftQuestions = resultData.questions;
+    document.getElementById("deckTitleInput").value = resultData.title || "Interactive Slide Quiz";
+    document.getElementById("reviewPanel").classList.remove("hidden");
+    renderEditor();
+  } catch (err) {
+    updateProgressBar(100, "Processing Failed", err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// --- Full-Screen Stage Controls ---
+function showStageSlide(which) {
+  document.getElementById("slideLobby").classList.toggle("hidden", which !== "lobby");
+  document.getElementById("slideQuestion").classList.toggle("hidden", which !== "question");
+  document.getElementById("slideThanks").classList.toggle("hidden", which !== "thanks");
+  document.getElementById("topTimerTrack").classList.toggle("hidden", which !== "question");
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+document.getElementById("fsBtn").onclick = toggleFullscreen;
+
+document.getElementById("launchBtn").onclick = async () => {
+  syncEditorToDraft();
+  if (!draftQuestions.length) return alert("Add at least one question first.");
+  const title = document.getElementById("deckTitleInput").value.trim() || "Interactive Slide Quiz";
+  const speedMultiplier = Number(document.getElementById("speedMultSelect").value) || 2.0;
+
+  const res = await fetch("/api/questions", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title,
+      speed_multiplier: speedMultiplier,
+      questions: draftQuestions,
+    }),
+  });
+  if (!res.ok) return alert("Could not save questions.");
+
+  stageMode = "lobby";
+  document.getElementById("stageDeckTitle").textContent = title;
+  document.getElementById("setupView").classList.add("hidden");
+  document.getElementById("stage").classList.remove("hidden");
+  showStageSlide("lobby");
+
+  document.getElementById("revealBtn").classList.add("hidden");
+  const nextBtn = document.getElementById("nextSlideBtn");
+  nextBtn.classList.remove("hidden");
+  nextBtn.textContent = "Next Slide: Question 1 \u2192";
+
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+};
+
+document.getElementById("exitStageBtn").onclick = () => {
+  clearInterval(countdownInterval);
+  ws.send(JSON.stringify({ type: "reset" }));
+  stageMode = "setup";
+  document.getElementById("stage").classList.add("hidden");
+  document.getElementById("setupView").classList.remove("hidden");
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+};
+
+document.getElementById("revealBtn").onclick = () => ws.send(JSON.stringify({ type: "reveal_now" }));
+document.getElementById("nextSlideBtn").onclick = () => {
+  if (stageMode === "finished") {
+    document.getElementById("exitStageBtn").click();
+    return;
+  }
+  ws.send(JSON.stringify({ type: "next" }));
+};
+
+document.addEventListener("keydown", (e) => {
+  if (stageMode === "setup") return;
+  if (e.key === "f" || e.key === "F") {
+    toggleFullscreen();
+  } else if (e.key === "ArrowRight" || e.key === " ") {
+    e.preventDefault();
+    if (stageMode === "question") {
+      ws.send(JSON.stringify({ type: "reveal_now" }));
+    } else if (stageMode === "lobby" || stageMode === "reveal") {
+      ws.send(JSON.stringify({ type: "next" }));
+    }
+  }
+});
+
+// --- WebSocket Live Updates ---
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+
+  if (msg.type === "lobby") {
+    if (msg.title) document.getElementById("stageDeckTitle").textContent = msg.title;
+    document.getElementById("playerCount").textContent = msg.count;
+    const names = msg.names || [];
+    document.getElementById("lobbyNames").innerHTML = names.length
+      ? names.map(n => `<span class="pill">${esc(n)}</span>`).join("")
+      : `<span class="muted">Waiting for students to enter their names...</span>`;
+  } else if (msg.type === "question") {
+    clearInterval(countdownInterval);
+    stageMode = "question";
+    showStageSlide("question");
+
+    document.getElementById("miniBoard").classList.add("hidden");
+    document.getElementById("sourceHint").classList.add("hidden");
+    document.getElementById("revealBtn").classList.remove("hidden");
+    document.getElementById("nextSlideBtn").classList.add("hidden");
+
+    document.getElementById("qProgress").textContent = `Question ${msg.index + 1} of ${msg.total}`;
+    const qMarks = msg.marks ?? 100;
+    const maxMult = Number(msg.max_multiplier ?? 2.0);
+    document.getElementById("qMarksBadge").textContent = maxMult > 1.0
+      ? `${qMarks} pts \u00b7 Up to ${maxMult.toFixed(1)}x speed`
+      : `${qMarks} pts`;
+
+    const counterEl = document.getElementById("answeredCounter");
+    counterEl.textContent = "0 answered";
+
+    const heroBox = document.getElementById("qHeroBox");
+    heroBox.style.animation = "none";
+    void heroBox.offsetWidth;
+    heroBox.style.animation = "";
+    document.getElementById("qText").textContent = msg.question;
+
+    document.getElementById("optionsBox").innerHTML = msg.options.map((opt, i) => `
+      <div class="opt-card opt-${i}" id="opt-${i}" style="--stagger: ${80 + i * 140}ms;">
+        <div class="opt-card-row">
+          <div class="opt-letter">${labels[i]}</div>
+          <div class="opt-label-text">${esc(opt)}</div>
+        </div>
+        <div>
+          <div class="opt-vote-meta">
+            <span id="badge-${i}"></span>
+            <span id="v-${i}" class="muted"></span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" id="bar-${i}"></div></div>
+        </div>
+      </div>
+    `).join("");
+
+    const totalDur = msg.duration;
+    let left = totalDur;
+    const timerEl = document.getElementById("timerDisplay");
+    const topFill = document.getElementById("topTimerFill");
+
+    timerEl.textContent = `${left}s`;
+    timerEl.style.color = "#38bdf8";
+    topFill.style.transition = "none";
+    topFill.style.width = "100%";
+    topFill.style.backgroundColor = "#38bdf8";
+    void topFill.offsetWidth;
+    topFill.style.transition = "width 1s linear, background-color 0.35s ease";
+
+    countdownInterval = setInterval(() => {
+      left = Math.max(0, left - 1);
+      timerEl.textContent = `${left}s`;
+      const pct = Math.round((left / totalDur) * 100);
+      topFill.style.width = `${pct}%`;
+
+      if (left <= 5) {
+        timerEl.style.color = "#ef4444";
+        topFill.style.backgroundColor = "#ef4444";
+      } else if (left <= Math.ceil(totalDur * 0.4)) {
+        timerEl.style.color = "#f59e0b";
+        topFill.style.backgroundColor = "#f59e0b";
+      }
+
+      if (left === 0) clearInterval(countdownInterval);
+    }, 1000);
+  } else if (msg.type === "vote_update") {
+    const counterEl = document.getElementById("answeredCounter");
+    counterEl.textContent = `${msg.answered} / ${msg.total_players} answered`;
+    counterEl.classList.remove("vote-pulse");
+    void counterEl.offsetWidth;
+    counterEl.classList.add("vote-pulse");
+  } else if (msg.type === "timeout") {
+    clearInterval(countdownInterval);
+    stageMode = "reveal";
+
+    const timerEl = document.getElementById("timerDisplay");
+    timerEl.textContent = "Time's up!";
+    timerEl.style.color = "#4ade80";
+    document.getElementById("topTimerFill").style.width = "0%";
+    document.getElementById("revealBtn").classList.add("hidden");
+
+    const nextBtn = document.getElementById("nextSlideBtn");
+    nextBtn.classList.remove("hidden");
+    nextBtn.textContent = msg.is_last ? "Next Slide: Thank You & Scores \u2192" : "Next Slide: Next Question \u2192";
+
+    if (msg.source_hint) {
+      const hint = document.getElementById("sourceHint");
+      hint.textContent = `Source: ${msg.source_hint}`;
+      hint.classList.remove("hidden");
+    }
+
+    const rawTotal = msg.votes.reduce((a, b) => a + b, 0);
+    const denom = Math.max(1, rawTotal);
+
+    msg.votes.forEach((v, i) => {
+      const el = document.getElementById(`opt-${i}`);
+      if (!el) return;
+      const isRight = i === msg.correct_index;
+
+      el.style.animation = "none";
+      el.style.opacity = "1";
+      el.classList.add(isRight ? "correct" : "dim");
+
+      if (isRight) {
+        document.getElementById(`badge-${i}`).innerHTML = `<span class="correct-tag">&#10003; Correct Answer</span>`;
+      }
+      const share = rawTotal > 0 ? Math.round((v / denom) * 100) : 0;
+      document.getElementById(`v-${i}`).textContent = `${v} vote${v === 1 ? "" : "s"} (${share}%)`;
+      document.getElementById(`bar-${i}`).style.width = `${share}%`;
+    });
+
+    const rows = msg.leaderboard || [];
+    const boardBox = document.getElementById("miniBoard");
+    boardBox.classList.remove("hidden");
+    document.getElementById("miniBoardList").innerHTML = rows.length
+      ? rows.slice(0, 5).map(r => {
+          const multTag = r.delta > 0 && r.multiplier > 1.0 ? ` (${Number(r.multiplier).toFixed(2)}x)` : "";
+          return `
+            <div class="mini-rank-card ${r.rank === 1 ? "top1" : ""}">
+              <div>
+                <strong style="color:#38bdf8;">#${r.rank}</strong>
+                <span style="font-weight:700; margin-left:6px;">${esc(r.name)}</span>
+              </div>
+              <div>
+                <strong>${r.score}</strong>
+                <span class="delta" style="margin-left:6px;">${r.delta > 0 ? "+" + r.delta + multTag : ""}</span>
+              </div>
+            </div>`;
+        }).join("")
+      : `<div class="muted">No student responses recorded for this slide.</div>`;
+  } else if (msg.type === "finished") {
+    clearInterval(countdownInterval);
+    stageMode = "finished";
+    showStageSlide("thanks");
+
+    if (msg.title) {
+      document.getElementById("thanksSubtitle").textContent =
+        `${msg.title} — Personal scores and ranks have been sent to every student's phone.`;
+    }
+
+    document.getElementById("revealBtn").classList.add("hidden");
+    const nextBtn = document.getElementById("nextSlideBtn");
+    nextBtn.classList.remove("hidden");
+    nextBtn.textContent = "Finish & Return to Setup";
+
+    const rows = msg.leaderboard || [];
+    const medals = ["1st Place", "2nd Place", "3rd Place"];
+    document.getElementById("podium").innerHTML = [0, 1, 2].map(i => {
+      const r = rows[i];
+      if (!r) return `<div class="podium-card"><div class="muted">${medals[i]}</div><div style="margin-top:8px;">—</div></div>`;
+      return `
+        <div class="podium-card ${i === 0 ? "first" : ""}">
+          <div class="muted" style="font-weight:700;">${medals[i]}</div>
+          <div style="font-size:24px; font-weight:800; margin:8px 0 4px;">${esc(r.name)}</div>
+          <div style="font-size:20px; color:#38bdf8; font-weight:700;">${r.score} pts</div>
+          <div class="muted">${r.correct_total} / ${msg.total_questions} correct</div>
+        </div>`;
+    }).join("");
+
+    document.getElementById("finalBoardBody").innerHTML = rows.length
+      ? rows.map(r => `
+          <tr>
+            <td><strong>#${r.rank}</strong></td>
+            <td>${esc(r.name)}</td>
+            <td><strong>${r.score}</strong></td>
+            <td>${r.correct_total} / ${msg.total_questions}</td>
+          </tr>`).join("")
+      : `<tr><td colspan="4" class="muted">No student scores recorded.</td></tr>`;
+  }
+};
+</script>
+</body>
+</html>
