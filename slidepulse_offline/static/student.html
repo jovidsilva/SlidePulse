@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>SlidePulse — Student</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+  body { margin: 0; background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; }
+  .wrap { max-width: 520px; width: 100%; margin: 0 auto; padding: 20px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 22px; text-align: center; }
+  input { width: 100%; padding: 14px; font-size: 18px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; margin: 14px 0; }
+  .join-btn { width: 100%; padding: 14px; font-size: 18px; font-weight: 700; border: none; border-radius: 10px; background: #6366f1; color: #fff; cursor: pointer; }
+  .ans-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 14px; }
+  .ans-btn {
+    padding: 16px; font-size: 17px; font-weight: 700; border: none; border-radius: 12px;
+    color: #fff; text-align: left; cursor: pointer; display: flex; gap: 12px; align-items: center;
+  }
+  .ans-btn:disabled { opacity: 0.55; cursor: default; }
+  .c0 { background: #e11d48; }
+  .c1 { background: #2563eb; }
+  .c2 { background: #d97706; }
+  .c3 { background: #7c3aed; }
+  .badge { background: rgba(0,0,0,0.28); padding: 4px 10px; border-radius: 8px; font-weight: 800; }
+  .hidden { display: none !important; }
+  .muted { color: #94a3b8; font-size: 14px; }
+  .score-pill { display: inline-block; background: #0f172a; border: 1px solid #334155; padding: 6px 14px; border-radius: 999px; font-weight: 700; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- 1. Join Screen -->
+  <div id="joinCard" class="card">
+    <h1 style="margin-top:0;">SlidePulse Quiz</h1>
+    <div class="muted">Enter your name to join the live session</div>
+    <input type="text" id="nameInput" maxlength="20" placeholder="Your name or nickname" autocomplete="off" />
+    <button id="joinBtn" class="join-btn">Join Quiz</button>
+  </div>
+
+  <!-- 2. Waiting Screen -->
+  <div id="waitCard" class="card hidden">
+    <div id="deckBanner" class="muted" style="font-weight:700; color:#38bdf8; margin-bottom:6px;"></div>
+    <h2 id="welcomeText" style="margin-top:0;">You're in!</h2>
+    <p id="waitMsg" class="muted">Watch the projector screen for the next question...</p>
+    <div id="waitScore" class="score-pill">Score: 0</div>
+  </div>
+
+  <!-- 3. Question Screen -->
+  <div id="qCard" class="card hidden" style="text-align:left;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span id="qStep" class="muted" style="font-weight:700;">Question 1</span>
+      <span id="qMarksTag" class="muted" style="color:#facc15; font-weight:700;">100 pts</span>
+      <span id="qTimer" style="font-weight:800; color:#38bdf8; font-size:20px;">20s</span>
+    </div>
+    <h3 id="qTitle" style="margin:10px 0 6px;"></h3>
+    <div id="ansButtons" class="ans-grid"></div>
+  </div>
+
+  <!-- 4. Reveal Screen -->
+  <div id="resCard" class="card hidden">
+    <h2 id="resHeadline" style="margin-top:0;"></h2>
+    <p id="resDetail" class="muted"></p>
+    <div id="resBreakdown" style="font-size:14px; font-weight:700; color:#38bdf8; margin:6px 0;"></div>
+    <div id="resScore" class="score-pill">Total Score: 0</div>
+    <p id="resNextHint" class="muted" style="margin-top:14px;">Waiting for presenter to advance...</p>
+  </div>
+
+  <!-- 5. Final Thank You & Personal Score Screen -->
+  <div id="finalCard" class="card hidden">
+    <div style="color:#4ade80; font-weight:800; font-size:13px; letter-spacing:0.5px;">QUIZ FINISHED</div>
+    <h1 style="margin:8px 0 4px;">Thank You!</h1>
+    <div id="finalName" style="font-size:20px; font-weight:700; color:#38bdf8;"></div>
+    <div id="finalRank" style="font-size:36px; font-weight:900; margin:14px 0 6px; color:#facc15;">Rank #1</div>
+    <div id="finalScore" style="font-size:24px; font-weight:800;">0 pts</div>
+    <div id="finalAccuracy" class="muted" style="margin-top:8px;"></div>
+  </div>
+</div>
+
+<script>
+const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
+const ws = new WebSocket(`${wsProto}//${location.host}/ws/student`);
+const letters = ["A", "B", "C", "D"];
+let myName = "";
+let myScore = 0;
+let timer = null;
+
+function show(id) {
+  ["joinCard", "waitCard", "qCard", "resCard", "finalCard"].forEach(cid => {
+    document.getElementById(cid).classList.toggle("hidden", cid !== id);
+  });
+}
+
+function sendJoin() {
+  const name = document.getElementById("nameInput").value.trim();
+  if (!name) return;
+  myName = name;
+  ws.send(JSON.stringify({ type: "join", name }));
+}
+
+document.getElementById("joinBtn").onclick = sendJoin;
+document.getElementById("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") sendJoin(); });
+
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+
+  if (msg.type === "joined") {
+    myScore = 0;
+    if (msg.title) document.getElementById("deckBanner").textContent = msg.title;
+    document.getElementById("welcomeText").textContent = `Welcome, ${msg.name}!`;
+    document.getElementById("waitMsg").textContent = "Watch the projector screen for the next question...";
+    document.getElementById("waitScore").textContent = "Score: 0";
+    show("waitCard");
+  } else if (msg.type === "question") {
+    clearInterval(timer);
+    show("qCard");
+    document.getElementById("qStep").textContent = `Question ${msg.index + 1} of ${msg.total}`;
+    const m = msg.marks ?? 100;
+    const mult = Number(msg.max_multiplier ?? 2.0);
+    document.getElementById("qMarksTag").textContent = mult > 1.0 ? `${m} pts (up to ${mult.toFixed(1)}x)` : `${m} pts`;
+    document.getElementById("qTitle").textContent = msg.question;
+
+    const box = document.getElementById("ansButtons");
+    box.innerHTML = msg.options.map((opt, i) => `
+      <button class="ans-btn c${i}" data-idx="${i}">
+        <span class="badge">${letters[i]}</span>
+        <span>${opt.replace(/</g, "&lt;")}</span>
+      </button>
+    `).join("");
+
+    box.querySelectorAll(".ans-btn").forEach(btn => {
+      btn.onclick = () => {
+        const chosen = Number(btn.dataset.idx);
+        ws.send(JSON.stringify({ type: "answer", option: chosen }));
+        document.getElementById("waitMsg").textContent = `Answer ${letters[chosen]} locked in! Waiting for timer...`;
+        document.getElementById("waitScore").textContent = `Score: ${myScore}`;
+        show("waitCard");
+      };
+    });
+
+    let left = msg.duration;
+    document.getElementById("qTimer").textContent = `${left}s`;
+    timer = setInterval(() => {
+      left = Math.max(0, left - 1);
+      document.getElementById("qTimer").textContent = `${left}s`;
+      if (left === 0) clearInterval(timer);
+    }, 1000);
+  } else if (msg.type === "timeout") {
+    clearInterval(timer);
+    myScore = msg.total_score;
+    const right = msg.your_choice === msg.correct_index;
+    document.getElementById("resHeadline").textContent = right
+      ? `Correct! +${msg.points_earned} pts`
+      : (msg.your_choice === null ? "Time's up!" : "Incorrect");
+    document.getElementById("resHeadline").style.color = right ? "#4ade80" : "#f87171";
+    document.getElementById("resDetail").textContent = `Correct answer: ${letters[msg.correct_index]}. ${msg.correct_text}`;
+
+    const breakdownEl = document.getElementById("resBreakdown");
+    if (right && msg.base_marks) {
+      const mult = Number(msg.speed_multiplier || 1.0).toFixed(2);
+      breakdownEl.textContent = `${msg.base_marks} base pts \u00d7 ${mult}x speed = +${msg.points_earned} pts`;
+    } else {
+      breakdownEl.textContent = "";
+    }
+
+    document.getElementById("resScore").textContent = `Total Score: ${msg.total_score} (Rank #${msg.rank})`;
+    document.getElementById("resNextHint").textContent = msg.is_last
+      ? "Final question complete! Waiting for final standings..."
+      : "Waiting for presenter to advance...";
+    show("resCard");
+  } else if (msg.type === "finished") {
+    clearInterval(timer);
+    myScore = msg.total_score;
+    document.getElementById("finalName").textContent = msg.name || myName;
+    document.getElementById("finalRank").textContent = `Rank #${msg.rank} of ${msg.total_players}`;
+    document.getElementById("finalScore").textContent = `Final Score: ${msg.total_score} pts`;
+    document.getElementById("finalAccuracy").textContent =
+      `You answered ${msg.correct_total} out of ${msg.total_questions} questions correctly.`;
+    show("finalCard");
+  } else if (msg.type === "reset") {
+    clearInterval(timer);
+    myScore = 0;
+    if (msg.title) document.getElementById("deckBanner").textContent = msg.title;
+    document.getElementById("waitMsg").textContent = "Quiz reset by host. Watch the screen for the next round!";
+    document.getElementById("waitScore").textContent = "Score: 0";
+    show("waitCard");
+  }
+};
+</script>
+</body>
+</html>
