@@ -2,9 +2,11 @@
 
 **SlidePulse Offline** is a 100% local, offline-capable classroom quiz platform powered by **IBM Docling**, **local IBM Granite models via Ollama**, and **FastAPI**. Upload `.pdf` or `.pptx` slides to automatically generate multiple-choice questions—or import a ready-made `.csv` question bank—and host a live, full-screen session where students join via QR code over your local Wi-Fi or hotspot.
 
+Works cross-platform on **Windows**, **macOS**, and **Linux**.
+
 ---
 
-## Features
+## Key Features
 
 - **100% Offline & Private:** Runs completely locally over LAN. No cloud APIs or student internet required during class.
 - **Multiple Input Modes:**
@@ -12,7 +14,7 @@
   - **IBM Docling (Deep Mode):** Handles complex tables, scanned PDFs (with OCR), and optional chart/diagram descriptions using a local vision model.
   - **Direct CSV Import:** Load ready-made question banks immediately without needing Ollama running.
 - **Live Host & Student Views:** Full-screen animated presentation stage (`host.html`) with a QR code join lobby, countdown timer bar, live answer counters, vote distribution bars, top-5 mini leaderboard, and final podium—paired with a mobile-friendly student view (`student.html`).
-- **Speed-Multiplier Scoring:** Correct answers earn $\text{Question Marks} \times \text{Speed Multiplier}$ (ranging from $1.0\times$ up to your configured max multiplier for faster responses).
+- **Speed-Multiplier Scoring:** Correct answers earn $\text{Question Marks} \times \text{Speed Multiplier}$ (ranging from $1.0\times$ right before timeout up to your configured max multiplier for faster responses).
 - **Results Export:** Download the final leaderboard and accuracy stats as `slidepulse_results.csv`.
 
 ---
@@ -70,7 +72,7 @@ pip install -r requirements.txt
 
 ### 4. Pull Local Ollama Models (While Online)
 
-Make sure Ollama is running (`ollama serve`), then pull the recommended local IBM Granite text model (and optional vision model for describing charts/diagrams):
+Make sure Ollama is running (`ollama serve` on Linux/Windows, or launch the Ollama app on macOS), then pull the recommended local IBM Granite text model (and optional vision model for charts/diagrams):
 
 ```bash
 ollama pull granite4:3b
@@ -98,27 +100,19 @@ docling-tools models download -o ./docling_models
 ## Running the Application (Fully Offline)
 
 1. Ensure Ollama is running in the background:
-
-   ```bash
-   ollama serve
-   ```
-
+   - **macOS:** Launch the Ollama app (menu bar icon).
+   - **Windows / Linux:** Run `ollama serve` in a separate terminal if it isn't already running as a background service.
 2. Navigate to `slidepulse_offline/`, activate your Conda environment, and start the server:
-
    ```bash
    cd SlidePulse/slidepulse_offline
    conda activate slidepulse
    python app.py
    ```
-
 3. Open the **Host / Projector** screen in your browser (restricted to the presenter's computer):
-
    ```text
    http://localhost:8000
    ```
-
 4. Have students connect to the same Wi-Fi/hotspot and scan the **QR code on Slide 1**, or open:
-
    ```text
    http://<YOUR_LAN_IP>:8000/student
    ```
@@ -139,7 +133,7 @@ During the full-screen presentation stage:
 If you want to import questions directly without using Ollama, upload a `.csv` file with the following header columns:
 
 | Column | Required | Description |
-| --- | --- | --- |
+| :--- | :---: | :--- |
 | `question` | Yes | The question text (at least 5 characters) |
 | `option_a`, `option_b`, `option_c`, `option_d` | Yes | The 4 answer choices |
 | `correct_ans` | Yes | Correct option (`A`–`D`, `1`–`4`, `0`–`3`, or exact option text) |
@@ -156,12 +150,26 @@ question,option_a,option_b,option_c,option_d,correct_ans,marks,duration,source_h
 
 ---
 
-## Troubleshooting
+## Cross-Platform Notes & Troubleshooting
 
-- **`conda: command not found` on Windows:** Use **Anaconda Prompt** from the Start Menu instead of the standard Command Prompt.
-- **"Ollama: Off" badge on the host page:** Start Ollama in a separate terminal with `ollama serve` and refresh the page. (CSV quiz imports still work without Ollama.)
-- **Students cannot load the QR code URL on their phones:** Allow Python / Port `8000` through your OS firewall and ensure **AP/Client Isolation** is disabled on your Wi-Fi router or hotspot.
+### General
+- **"Ollama: Off" badge on the host page:** Start Ollama (`ollama serve` or the macOS desktop app) and refresh the page. (CSV quiz imports still work without Ollama.)
+- **Students cannot load the QR code URL on their phones:** Ensure **AP/Client Isolation** is disabled on your Wi-Fi router or hotspot, and allow Port `8000` through your firewall.
 - **Scanned PDF extracts 0 characters:** Check **Deep Docling Parser** and **Enable OCR** before clicking **Load Questions & Prepare Quiz**.
+
+### Windows
+- **`conda: command not found`:** Use **Anaconda Prompt** from the Start Menu instead of standard Command Prompt or PowerShell.
+- **Firewall:** When running `python app.py` for the first time, allow Python through **Windows Defender Firewall** on Private/Public networks (Port `8000`).
+- **Pre-cached models:** Run `docling-tools models download -o ./docling_models` natively on Windows rather than copying weights from macOS/Linux.
+
+### macOS
+- **Local network access:** If macOS prompts to allow Python or your browser to find devices on the local network, click **Allow**.
+
+### Linux
+- **Firewall (`ufw`):** Open port `8000` if student phones can't connect:
+  ```bash
+  sudo ufw allow 8000/tcp
+  ```
 
 ---
 
