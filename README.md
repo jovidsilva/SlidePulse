@@ -36,7 +36,7 @@ SlidePulse/
     ├── static/
     │   ├── host.html
     │   └── student.html
-    └── docling_models/   # (Optional) Created locally in Step 5; do not commit to Git
+    └── docling_models/   
 ```
 
 ---
